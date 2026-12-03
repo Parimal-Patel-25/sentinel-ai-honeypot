@@ -22,7 +22,7 @@ def get_connection():
 
 def initialize_database():
     """
-    Create the security_events table if it does not exist.
+    Create the security_events table and update its schema if needed.
     """
     connection = get_connection()
 
@@ -32,15 +32,30 @@ def initialize_database():
             prompt TEXT NOT NULL,
             classification TEXT NOT NULL,
             detected_attacks TEXT NOT NULL,
-            timestamp DATETIME DEFAULT CURRENT_TIMESTAMP
+            timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
+            source TEXT NOT NULL DEFAULT 'direct'
         )
     """)
+
+    # Check whether the source column already exists
+    columns = connection.execute(
+        "PRAGMA table_info(security_events)"
+    ).fetchall()
+
+    column_names = [column["name"] for column in columns]
+
+    # Add the source column to existing databases
+    if "source" not in column_names:
+        connection.execute("""
+            ALTER TABLE security_events
+            ADD COLUMN source TEXT NOT NULL DEFAULT 'direct'
+        """)
 
     connection.commit()
     connection.close()
 
 
-def log_security_event(prompt, classification, detected_attacks):
+def log_security_event(prompt, classification, detected_attacks, source="direct"):
     """
     Save an analyzed prompt and its detection results.
     """
@@ -50,13 +65,15 @@ def log_security_event(prompt, classification, detected_attacks):
         INSERT INTO security_events (
             prompt,
             classification,
-            detected_attacks
+            detected_attacks,
+            source
         )
-        VALUES (?, ?, ?)
+        VALUES (?, ?, ?, ?)
     """, (
         prompt,
         classification,
-        ", ".join(detected_attacks)
+        ", ".join(detected_attacks),
+        source
     ))
 
     connection.commit()

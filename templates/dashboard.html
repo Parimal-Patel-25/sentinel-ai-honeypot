@@ -127,7 +127,7 @@
             overflow-wrap: anywhere;
         }
 
-        .status {
+        .status, .source {
             display: inline-block;
             padding: 5px 9px;
             border-radius: 5px;
@@ -142,6 +142,16 @@
         .suspicious {
             background: #7f1d1d;
             color: #fecaca;
+        }
+
+        .direct {
+            background: #1e40af;
+            color: #bfdbfe;
+        }
+
+        .indirect {
+            background: #713f12;
+            color: #fde68a;
         }
 
         .empty-state {
@@ -218,6 +228,7 @@
                         <tr>
                             <th>ID</th>
                             <th>Prompt</th>
+                            <th>Source</th>
                             <th>Classification</th>
                             <th>Detected Attacks</th>
                             <th>Timestamp</th>
@@ -231,6 +242,12 @@
 
                                 <td class="prompt-cell">
                                     {{ event.prompt }}
+                                </td>
+
+                                <td>
+                                    <span class="source {{ event.source }}">
+                                        {{ event.source }}
+                                    </span>
                                 </td>
 
                                 <td>

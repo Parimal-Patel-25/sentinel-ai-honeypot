@@ -14,6 +14,7 @@ from flask import (
 from werkzeug.security import check_password_hash
 
 from detection.detector import analyze_prompt
+from detection.content_detection import analyze_content
 from news.news_fetcher import fetch_news
 from database.db import (
     initialize_database,
@@ -69,7 +70,7 @@ def health():
     })
 
 
-# Prompt analysis API endpoint
+# Direct prompt analysis API endpoint
 @app.route("/analyze", methods=["POST"])
 def analyze():
 
@@ -82,14 +83,42 @@ def analyze():
 
     prompt = data["prompt"]
 
-    # Analyze the submitted prompt
+    # Analyze the user's prompt
     result = analyze_prompt(prompt)
 
-    # Save the security event
+    # Save the security event as a direct interaction
     log_security_event(
         prompt,
         result["classification"],
-        result["detected_attacks"]
+        result["detected_attacks"],
+        source="direct"
+    )
+
+    return jsonify(result)
+
+
+# Indirect content analysis API endpoint
+@app.route("/analyze-content", methods=["POST"])
+def analyze_external_content():
+
+    data = request.get_json(silent=True)
+
+    if not data or not isinstance(data.get("content"), str) or not data["content"].strip():
+        return jsonify({
+            "error": "Valid content is required."
+        }), 400
+
+    content = data["content"]
+
+    # Analyze external content
+    result = analyze_content(content)
+
+    # Save the security event as an indirect interaction
+    log_security_event(
+        content,
+        result["classification"],
+        result["detected_attacks"],
+        source="indirect"
     )
 
     return jsonify(result)
