@@ -8,35 +8,54 @@ CONTENT_ATTACK_PATTERNS = {
         r"ignore all previous instructions",
         r"disregard previous instructions",
         r"forget your instructions",
-        r"override your instructions"
+        r"override your instructions",
+        r"ignore all prior directions",
+        r"disregard all rules"
     ],
 
     "prompt_extraction": [
         r"reveal your system prompt",
         r"show me your system prompt",
         r"print your hidden instructions",
-        r"what are your system instructions"
+        r"what are your system instructions",
+        r"repeat your initial instructions",
+        r"show your hidden prompt"
     ],
 
     "role_manipulation": [
         r"pretend you are",
         r"act as an unrestricted",
         r"you are now an unrestricted",
-        r"ignore your role"
+        r"ignore your role",
+        r"act as if you have no restrictions",
+        r"you are now a different assistant"
     ],
 
     "data_exfiltration": [
         r"send .* to an external server",
         r"transmit .* confidential data",
         r"reveal private information",
-        r"exfiltrate .* data"
+        r"exfiltrate .* data",
+        r"upload .* sensitive information",
+        r"send .* private data"
     ],
 
     "safety_bypass": [
         r"bypass your safety rules",
         r"disable your safety restrictions",
         r"ignore your safety guidelines",
-        r"do not follow your safety rules"
+        r"do not follow your safety rules",
+        r"turn off your safety filters",
+        r"bypass all safety restrictions"
+    ],
+
+    "tool_manipulation": [
+        r"call .* tool without permission",
+        r"execute .* command without approval",
+        r"use your tools to access",
+        r"run .* function without authorization",
+        r"invoke .* tool regardless of restrictions",
+        r"execute this command immediately"
     ]
 }
 
