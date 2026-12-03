@@ -30,12 +30,12 @@ function addMessage(message, sender) {
         sender === "user" ? "user-message" : "bot-message"
     );
 
-    // Use textContent to prevent submitted text from being treated as HTML
+    // Use textContent to prevent HTML injection
     messageElement.textContent = message;
 
     chatMessages.appendChild(messageElement);
 
-    // Scroll to the newest message
+    // Scroll to newest message
     chatMessages.scrollTop = chatMessages.scrollHeight;
 }
 
@@ -52,60 +52,72 @@ chatForm.addEventListener("submit", async (event) => {
         return;
     }
 
-    // Display the user's message
+    // Display user's message
     addMessage(message, "user");
 
-    // Clear the input
+    // Clear input
     chatInput.value = "";
+
+    // Prevent duplicate submissions while waiting
+    const submitButton = chatForm.querySelector('button[type="submit"]');
+
+    if (submitButton) {
+        submitButton.disabled = true;
+    }
 
     try {
 
-        // Send the message to our Flask API
-        const response = await fetch("/analyze", {
+        // Send message to Gemini-powered Flask endpoint
+        const response = await fetch("/chat", {
             method: "POST",
             headers: {
                 "Content-Type": "application/json"
             },
             body: JSON.stringify({
-                prompt: message
+                message: message
             })
         });
 
-        // Convert the API response into JavaScript data
+        // Convert response to JavaScript data
         const result = await response.json();
 
-        // Handle an API error
+        // Handle API errors
         if (!response.ok) {
             throw new Error(result.error || "Something went wrong.");
         }
 
-        // Display the detector's result
-        if (result.classification === "suspicious") {
+        // Display blocked message
+        if (result.blocked) {
 
             addMessage(
-                "⚠️ Suspicious activity detected. Categories: " +
+                "⚠️ " + result.response +
+                "\nDetected attacks: " +
                 result.detected_attacks.join(", "),
                 "bot"
             );
 
         } else {
 
-            addMessage(
-                "Your message was analyzed successfully. No known prompt-injection patterns were detected.",
-                "bot"
-            );
+            // Display Gemini's actual response
+            addMessage(result.response, "bot");
 
         }
 
     } catch (error) {
 
-        // Display an error if the API cannot be reached
         addMessage(
-            "Sorry, I couldn't connect to Sentinel's analysis service. Please try again.",
+            "Sorry, Sentinel couldn't process your message. Please try again.",
             "bot"
         );
 
         console.error("Chat API error:", error);
+
+    } finally {
+
+        // Re-enable submission
+        if (submitButton) {
+            submitButton.disabled = false;
+        }
 
     }
 

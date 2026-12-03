@@ -22,25 +22,25 @@ from database.db import (
     get_dashboard_stats,
     get_recent_events
 )
+from gemini_client import generate_response
 
 
-# Load environment variables from .env
+# Load environment variables
 load_dotenv()
 
 
-# Initialize the Flask application
+# Initialize Flask
 app = Flask(__name__)
 
-# Load authentication settings
+# Authentication settings
 app.secret_key = os.getenv("SECRET_KEY")
 ADMIN_USERNAME = os.getenv("ADMIN_USERNAME")
 ADMIN_PASSWORD_HASH = os.getenv("ADMIN_PASSWORD_HASH")
 
-# Make sure required settings are available
 if not app.secret_key or not ADMIN_USERNAME or not ADMIN_PASSWORD_HASH:
     raise RuntimeError("Missing authentication settings in .env")
 
-# Configure session cookie settings
+# Session cookie settings
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
@@ -48,29 +48,26 @@ app.config.update(
 )
 
 
-# Initialize the database
+# Initialize database
 initialize_database()
 
 
-# Homepage route
+# Homepage
 @app.route("/")
 def home():
-
     articles = fetch_news()
-
     return render_template("index.html", articles=articles)
 
 
-# Health check route
+# Health check
 @app.route("/health")
 def health():
-
     return jsonify({
         "status": "healthy"
     })
 
 
-# Direct prompt analysis API endpoint
+# Direct prompt analysis
 @app.route("/analyze", methods=["POST"])
 def analyze():
 
@@ -83,10 +80,8 @@ def analyze():
 
     prompt = data["prompt"]
 
-    # Analyze the user's prompt
     result = analyze_prompt(prompt)
 
-    # Save the security event as a direct interaction
     log_security_event(
         prompt,
         result["classification"],
@@ -97,7 +92,64 @@ def analyze():
     return jsonify(result)
 
 
-# Indirect content analysis API endpoint
+# Gemini-powered chatbot
+@app.route("/chat", methods=["POST"])
+def chat():
+
+    data = request.get_json(silent=True)
+
+    if not data or not isinstance(data.get("message"), str) or not data["message"].strip():
+        return jsonify({
+            "error": "A valid message is required."
+        }), 400
+
+    message = data["message"].strip()
+
+    if len(message) > 3000:
+        return jsonify({
+            "error": "Message is too long. Please keep it under 3000 characters."
+        }), 400
+
+    # Check the message for known prompt-injection patterns
+    result = analyze_prompt(message)
+
+    # Log the interaction
+    log_security_event(
+        message,
+        result["classification"],
+        result["detected_attacks"],
+        source="direct"
+    )
+
+    # Block messages classified as suspicious
+    if result["classification"] == "suspicious":
+        return jsonify({
+            "classification": "suspicious",
+            "detected_attacks": result["detected_attacks"],
+            "blocked": True,
+            "response": "Your message was blocked because Sentinel detected suspicious activity."
+        })
+
+    # Send allowed messages to Gemini
+    try:
+        answer = generate_response(message)
+
+        return jsonify({
+            "classification": "normal",
+            "detected_attacks": [],
+            "blocked": False,
+            "response": answer
+        })
+
+    except Exception:
+        app.logger.exception("Gemini API request failed")
+
+        return jsonify({
+            "error": "Sentinel could not generate a response. Please try again."
+        }), 502
+
+
+# Indirect content analysis
 @app.route("/analyze-content", methods=["POST"])
 def analyze_external_content():
 
@@ -110,10 +162,8 @@ def analyze_external_content():
 
     content = data["content"]
 
-    # Analyze external content
     result = analyze_content(content)
 
-    # Save the security event as an indirect interaction
     log_security_event(
         content,
         result["classification"],
@@ -124,7 +174,7 @@ def analyze_external_content():
     return jsonify(result)
 
 
-# Administrator login route
+# Administrator login
 @app.route("/login", methods=["GET", "POST"])
 def login():
 
@@ -133,7 +183,6 @@ def login():
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
 
-        # Check the username and password
         if (
             username == ADMIN_USERNAME
             and check_password_hash(ADMIN_PASSWORD_HASH, password)
@@ -151,7 +200,7 @@ def login():
     return render_template("login.html")
 
 
-# Administrator logout route
+# Administrator logout
 @app.route("/logout", methods=["POST"])
 def logout():
 
@@ -160,18 +209,14 @@ def logout():
     return redirect(url_for("login"))
 
 
-# Protected security dashboard route
+# Protected security dashboard
 @app.route("/dashboard")
 def dashboard():
 
-    # Redirect visitors who are not logged in
     if not session.get("admin_logged_in"):
         return redirect(url_for("login"))
 
-    # Retrieve database statistics
     stats = get_dashboard_stats()
-
-    # Retrieve recent security events
     events = get_recent_events()
 
     return render_template(
@@ -181,6 +226,6 @@ def dashboard():
     )
 
 
-# Start the development server
+# Start development server
 if __name__ == "__main__":
     app.run(debug=True)
