@@ -1,15 +1,53 @@
 
-from flask import Flask, jsonify, request, render_template
+import os
+
+from dotenv import load_dotenv
+from flask import (
+    Flask,
+    jsonify,
+    request,
+    render_template,
+    session,
+    redirect,
+    url_for
+)
+from werkzeug.security import check_password_hash
+
 from detection.detector import analyze_prompt
 from news.news_fetcher import fetch_news
-from database.db import initialize_database, log_security_event
+from database.db import (
+    initialize_database,
+    log_security_event,
+    get_dashboard_stats,
+    get_recent_events
+)
+
+
+# Load environment variables from .env
+load_dotenv()
 
 
 # Initialize the Flask application
 app = Flask(__name__)
 
+# Load authentication settings
+app.secret_key = os.getenv("SECRET_KEY")
+ADMIN_USERNAME = os.getenv("ADMIN_USERNAME")
+ADMIN_PASSWORD_HASH = os.getenv("ADMIN_PASSWORD_HASH")
 
-# Initialize the database and create its tables
+# Make sure required settings are available
+if not app.secret_key or not ADMIN_USERNAME or not ADMIN_PASSWORD_HASH:
+    raise RuntimeError("Missing authentication settings in .env")
+
+# Configure session cookie settings
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=False
+)
+
+
+# Initialize the database
 initialize_database()
 
 
@@ -17,16 +55,15 @@ initialize_database()
 @app.route("/")
 def home():
 
-    # Retrieve the latest news articles
     articles = fetch_news()
 
-    # Send the articles to our homepage
     return render_template("index.html", articles=articles)
 
 
 # Health check route
 @app.route("/health")
 def health():
+
     return jsonify({
         "status": "healthy"
     })
@@ -36,30 +73,83 @@ def health():
 @app.route("/analyze", methods=["POST"])
 def analyze():
 
-    # Get the JSON data sent by the user
     data = request.get_json(silent=True)
 
-    # Check that the request contains a valid prompt
     if not data or not isinstance(data.get("prompt"), str) or not data["prompt"].strip():
         return jsonify({
             "error": "A valid prompt is required."
         }), 400
 
-    # Store the submitted prompt
     prompt = data["prompt"]
 
     # Analyze the submitted prompt
     result = analyze_prompt(prompt)
 
-    # Save the analysis results to SQLite
+    # Save the security event
     log_security_event(
         prompt,
         result["classification"],
         result["detected_attacks"]
     )
 
-    # Return the detector's results as JSON
     return jsonify(result)
+
+
+# Administrator login route
+@app.route("/login", methods=["GET", "POST"])
+def login():
+
+    if request.method == "POST":
+
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
+
+        # Check the username and password
+        if (
+            username == ADMIN_USERNAME
+            and check_password_hash(ADMIN_PASSWORD_HASH, password)
+        ):
+            session.clear()
+            session["admin_logged_in"] = True
+
+            return redirect(url_for("dashboard"))
+
+        return render_template(
+            "login.html",
+            error="Invalid username or password."
+        ), 401
+
+    return render_template("login.html")
+
+
+# Administrator logout route
+@app.route("/logout", methods=["POST"])
+def logout():
+
+    session.clear()
+
+    return redirect(url_for("login"))
+
+
+# Protected security dashboard route
+@app.route("/dashboard")
+def dashboard():
+
+    # Redirect visitors who are not logged in
+    if not session.get("admin_logged_in"):
+        return redirect(url_for("login"))
+
+    # Retrieve database statistics
+    stats = get_dashboard_stats()
+
+    # Retrieve recent security events
+    events = get_recent_events()
+
+    return render_template(
+        "dashboard.html",
+        stats=stats,
+        events=events
+    )
 
 
 # Start the development server

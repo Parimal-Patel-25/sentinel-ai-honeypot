@@ -61,3 +61,40 @@ def log_security_event(prompt, classification, detected_attacks):
 
     connection.commit()
     connection.close()
+
+
+def get_dashboard_stats():
+    """
+    Retrieve summary statistics for the security dashboard.
+    """
+    connection = get_connection()
+
+    stats = connection.execute("""
+        SELECT
+            COUNT(*) AS total_events,
+            SUM(CASE WHEN classification = 'normal' THEN 1 ELSE 0 END) AS normal_events,
+            SUM(CASE WHEN classification = 'suspicious' THEN 1 ELSE 0 END) AS suspicious_events
+        FROM security_events
+    """).fetchone()
+
+    connection.close()
+
+    return dict(stats)
+
+
+def get_recent_events():
+    """
+    Retrieve the 20 most recent security events.
+    """
+    connection = get_connection()
+
+    events = connection.execute("""
+        SELECT *
+        FROM security_events
+        ORDER BY id DESC
+        LIMIT 20
+    """).fetchall()
+
+    connection.close()
+
+    return [dict(event) for event in events]
