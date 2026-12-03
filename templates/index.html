@@ -1,0 +1,87 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sentinel News | Stay Informed</title>
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+</head>
+
+<body>
+
+    <header>
+        <div class="logo">SENTINEL NEWS</div>
+        <div class="tagline">Independent reporting. Informed perspectives.</div>
+    </header>
+
+    <nav>
+        <a href="/">Home</a>
+        <a href="#technology">Technology</a>
+        <a href="#science">Science</a>
+        <a href="#business">Business</a>
+        <a href="#world">World</a>
+    </nav>
+
+    <main class="container">
+
+        {% if articles %}
+
+            {% set featured = articles[0] %}
+
+            <section class="featured">
+                <span>Featured Story · {{ featured.category }}</span>
+
+                <h2>{{ featured.title }}</h2>
+
+                <p>{{ featured.summary }}</p>
+
+                <a href="{{ featured.link }}" target="_blank" rel="noopener noreferrer">
+                    Read Full Story →
+                </a>
+            </section>
+
+            <h2 class="section-title">Latest News</h2>
+
+            <section class="news-grid">
+
+                {% for article in articles[1:] %}
+
+                    <article class="news-card" id="{{ article.category | lower | replace(' ', '-') }}">
+
+                        <span class="category">{{ article.category }}</span>
+
+                        <h3>{{ article.title }}</h3>
+
+                        <p>{{ article.summary }}</p>
+
+                        <div class="date">{{ article.published }}</div>
+
+                        <a href="{{ article.link }}" target="_blank" rel="noopener noreferrer">
+                            Read More →
+                        </a>
+
+                    </article>
+
+                {% endfor %}
+
+            </section>
+
+        {% else %}
+
+            <div class="empty-message">
+                <h2>News is temporarily unavailable.</h2>
+                <p>Please try refreshing the page later.</p>
+            </div>
+
+        {% endif %}
+
+    </main>
+
+    <footer>
+        &copy; 2026 Sentinel News. Headlines and summaries provided by BBC News RSS feeds.
+    </footer>
+
+</body>
+</html>
