@@ -1,0 +1,63 @@
+
+import sqlite3
+from pathlib import Path
+
+
+# Determine the location of the project database
+BASE_DIR = Path(__file__).resolve().parent.parent
+DATABASE_PATH = BASE_DIR / "database" / "sentinel.db"
+
+
+def get_connection():
+    """
+    Create a connection to the Sentinel SQLite database.
+    """
+    connection = sqlite3.connect(DATABASE_PATH)
+
+    # Return database rows as dictionary-like objects
+    connection.row_factory = sqlite3.Row
+
+    return connection
+
+
+def initialize_database():
+    """
+    Create the security_events table if it does not exist.
+    """
+    connection = get_connection()
+
+    connection.execute("""
+        CREATE TABLE IF NOT EXISTS security_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            prompt TEXT NOT NULL,
+            classification TEXT NOT NULL,
+            detected_attacks TEXT NOT NULL,
+            timestamp DATETIME DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
+    connection.commit()
+    connection.close()
+
+
+def log_security_event(prompt, classification, detected_attacks):
+    """
+    Save an analyzed prompt and its detection results.
+    """
+    connection = get_connection()
+
+    connection.execute("""
+        INSERT INTO security_events (
+            prompt,
+            classification,
+            detected_attacks
+        )
+        VALUES (?, ?, ?)
+    """, (
+        prompt,
+        classification,
+        ", ".join(detected_attacks)
+    ))
+
+    connection.commit()
+    connection.close()

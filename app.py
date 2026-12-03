@@ -2,9 +2,15 @@
 from flask import Flask, jsonify, request, render_template
 from detection.detector import analyze_prompt
 from news.news_fetcher import fetch_news
+from database.db import initialize_database, log_security_event
+
 
 # Initialize the Flask application
 app = Flask(__name__)
+
+
+# Initialize the database and create its tables
+initialize_database()
 
 
 # Homepage route
@@ -39,8 +45,18 @@ def analyze():
             "error": "A valid prompt is required."
         }), 400
 
+    # Store the submitted prompt
+    prompt = data["prompt"]
+
     # Analyze the submitted prompt
-    result = analyze_prompt(data["prompt"])
+    result = analyze_prompt(prompt)
+
+    # Save the analysis results to SQLite
+    log_security_event(
+        prompt,
+        result["classification"],
+        result["detected_attacks"]
+    )
 
     # Return the detector's results as JSON
     return jsonify(result)
