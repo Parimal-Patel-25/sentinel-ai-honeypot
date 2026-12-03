@@ -1,5 +1,6 @@
 
-from flask import Flask, jsonify
+from flask import Flask, jsonify, request
+from detection.detector import analyze_prompt
 
 # Initialize the Flask application
 app = Flask(__name__)
@@ -21,6 +22,26 @@ def health():
     return jsonify({
         "status": "healthy"
     })
+
+
+# Prompt analysis API endpoint
+@app.route("/analyze", methods=["POST"])
+def analyze():
+
+    # Get the JSON data sent by the user
+    data = request.get_json(silent=True)
+
+    # Check that the request contains a prompt
+    if not data or not isinstance(data.get("prompt"), str) or not data["prompt"].strip():
+        return jsonify({
+            "error": "A valid prompt is required."
+        }), 400
+
+    # Analyze the submitted prompt
+    result = analyze_prompt(data["prompt"])
+
+    # Return the detector's results as JSON
+    return jsonify(result)
 
 
 # Start the development server
