@@ -1,0 +1,187 @@
+
+/* ==============================
+   Chat Widget Container
+================================= */
+
+.chat-widget {
+    position: fixed;
+    bottom: 25px;
+    right: 25px;
+    z-index: 1000;
+}
+
+
+/* ==============================
+   Floating Chat Button
+================================= */
+
+.chat-toggle {
+    width: 60px;
+    height: 60px;
+    border: none;
+    border-radius: 50%;
+    background: #172337;
+    color: white;
+    font-size: 25px;
+    cursor: pointer;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+    transition: transform 0.2s, background 0.2s;
+}
+
+.chat-toggle:hover {
+    background: #263c5a;
+    transform: scale(1.05);
+}
+
+
+/* ==============================
+   Chat Window
+================================= */
+
+.chat-window {
+    display: none;
+    flex-direction: column;
+    position: absolute;
+    bottom: 75px;
+    right: 0;
+    width: 350px;
+    height: 480px;
+    background: white;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 5px 25px rgba(0, 0, 0, 0.2);
+    border: 1px solid #ddd;
+}
+
+.chat-window.active {
+    display: flex;
+}
+
+
+/* ==============================
+   Chat Header
+================================= */
+
+.chat-header {
+    background: #172337;
+    color: white;
+    padding: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.chat-header h3 {
+    font-size: 16px;
+}
+
+.chat-status {
+    color: #9fc5a8;
+    font-size: 12px;
+    margin-top: 4px;
+}
+
+.chat-close {
+    background: none;
+    border: none;
+    color: white;
+    font-size: 22px;
+    cursor: pointer;
+}
+
+
+/* ==============================
+   Chat Messages
+================================= */
+
+.chat-messages {
+    flex: 1;
+    padding: 15px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    background: #f7f8fa;
+}
+
+.chat-message {
+    max-width: 85%;
+    padding: 11px 13px;
+    border-radius: 10px;
+    font-size: 13px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.bot-message {
+    align-self: flex-start;
+    background: white;
+    border: 1px solid #e2e2e2;
+    color: #333;
+}
+
+.user-message {
+    align-self: flex-end;
+    background: #172337;
+    color: white;
+}
+
+
+/* ==============================
+   Chat Input Area
+================================= */
+
+.chat-input-area {
+    display: flex;
+    gap: 8px;
+    padding: 12px;
+    border-top: 1px solid #ddd;
+    background: white;
+}
+
+.chat-input {
+    flex: 1;
+    min-width: 0;
+    padding: 11px;
+    border: 1px solid #ddd;
+    border-radius: 7px;
+    outline: none;
+    font-size: 13px;
+}
+
+.chat-input:focus {
+    border-color: #3569a8;
+}
+
+.chat-send {
+    background: #172337;
+    color: white;
+    border: none;
+    border-radius: 7px;
+    padding: 0 15px;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+.chat-send:hover {
+    background: #263c5a;
+}
+
+
+/* ==============================
+   Mobile Layout
+================================= */
+
+@media (max-width: 480px) {
+
+    .chat-widget {
+        bottom: 15px;
+        right: 15px;
+    }
+
+    .chat-window {
+        width: calc(100vw - 30px);
+        height: 450px;
+        right: -5px;
+    }
+}
