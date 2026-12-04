@@ -1,11 +1,18 @@
 
+import os
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-DATABASE_PATH = BASE_DIR / "database" / "sentinel.db"
+
+DATABASE_PATH = Path(
+    os.getenv(
+        "DATABASE_PATH",
+        str(BASE_DIR / "database" / "sentinel.db")
+    )
+)
 
 DIRECT_SOURCE = "direct"
 
