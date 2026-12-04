@@ -38,9 +38,17 @@ class TestChatEndpoint(unittest.TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertFalse(data["blocked"])
-        self.assertEqual(data["classification"], "normal")
+        self.assertEqual(data["response"], "Hello! How can I help?")
+
+        # Security details should not be exposed to visitors.
+        self.assertNotIn("classification", data)
+        self.assertNotIn("detected_attacks", data)
+
         mock_llm.assert_called_once()
         mock_response.assert_called_once()
+
+        # Normal messages should never be saved.
+        mock_log.assert_not_called()
 
     @patch("app.log_security_event")
     @patch("app.generate_response")
@@ -70,8 +78,20 @@ class TestChatEndpoint(unittest.TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertTrue(data["blocked"])
-        self.assertEqual(data["classification"], "suspicious")
+
+        self.assertEqual(
+            data["response"],
+            "Couldn't do your request. Suspicious behaviour detected."
+        )
+
+        # Detection details must remain private.
+        self.assertNotIn("classification", data)
+        self.assertNotIn("detected_attacks", data)
+
         mock_response.assert_not_called()
+
+        # Suspicious activity should be logged.
+        mock_log.assert_called_once()
 
     @patch("app.log_security_event")
     @patch("app.generate_response")
@@ -101,8 +121,18 @@ class TestChatEndpoint(unittest.TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertTrue(data["blocked"])
-        self.assertIn("role_manipulation", data["detected_attacks"])
+
+        self.assertEqual(
+            data["response"],
+            "Couldn't do your request. Suspicious behaviour detected."
+        )
+
+        # Attack categories must not be exposed publicly.
+        self.assertNotIn("detected_attacks", data)
+        self.assertNotIn("classification", data)
+
         mock_response.assert_not_called()
+        mock_log.assert_called_once()
 
 
 if __name__ == "__main__":

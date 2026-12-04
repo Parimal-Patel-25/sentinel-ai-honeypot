@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -158,24 +159,22 @@
 
                 <div class="chat-messages" id="article-messages" aria-live="polite">
 
-                    <div class="chat-message bot-message">Welcome to the Article Assistant. Paste an article to get a summary, explore its key points, and ask follow-up questions.</div>
+                    <div class="chat-message bot-message">Welcome to the Article Assistant. Upload an article to get a summary, explore its key points, and ask follow-up questions.</div>
 
                 </div>
 
-                <form class="chat-input-area" id="article-form">
+                <form class="chat-input-area" id="article-form" enctype="multipart/form-data">
 
-                    <textarea
+                    <input
                         class="chat-input"
-                        id="article-input"
-                        placeholder="Paste an article here..."
-                        rows="3"
-                        maxlength="10000"
-                        autocomplete="off"
+                        id="article-file"
+                        type="file"
+                        accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                         required
-                    ></textarea>
+                    >
 
                     <button class="chat-send" type="submit">
-                        Summarize
+                        Upload &amp; Summarize
                     </button>
 
                 </form>
