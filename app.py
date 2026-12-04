@@ -89,7 +89,8 @@ def scan_news_articles(articles):
                 result["classification"],
                 result["detected_attacks"],
                 source="indirect",
-                deduplicate=True
+                deduplicate=True,
+                detection_method="regex"
             )
 
     return articles
@@ -100,23 +101,34 @@ def combine_detection_results(regex_result, llm_result):
     Combine regex and Gemini security findings.
     Block content if either detector identifies suspicious activity.
     """
+
     detected_attacks = list(dict.fromkeys(
         regex_result.get("detected_attacks", []) +
         llm_result.get("detected_attacks", [])
     ))
 
+    regex_suspicious = regex_result.get("classification") == "suspicious"
+    gemini_suspicious = llm_result.get("classification") == "suspicious"
+
     classification = (
         "suspicious"
-        if (
-            regex_result.get("classification") == "suspicious"
-            or llm_result.get("classification") == "suspicious"
-        )
+        if regex_suspicious or gemini_suspicious
         else "normal"
     )
 
+    if regex_suspicious and gemini_suspicious:
+        detection_method = "both"
+    elif regex_suspicious:
+        detection_method = "regex"
+    elif gemini_suspicious:
+        detection_method = "gemini"
+    else:
+        detection_method = "unknown"
+
     return {
         "classification": classification,
-        "detected_attacks": detected_attacks
+        "detected_attacks": detected_attacks,
+        "detection_method": detection_method
     }
 
 
@@ -307,7 +319,8 @@ def analyze():
         prompt,
         result["classification"],
         result["detected_attacks"],
-        source="direct"
+        source="direct",
+        detection_method="regex"
     )
 
     return jsonify(result)
@@ -356,7 +369,8 @@ def chat():
             message,
             classification,
             detected_attacks,
-            source="direct"
+            source="direct",
+            detection_method=result["detection_method"]
         )
 
         return jsonify({
@@ -435,7 +449,8 @@ def article_assistant():
                 article_context + "\n\nUser question: " + message,
                 security_result["classification"],
                 security_result["detected_attacks"],
-                source="article_assistant"
+                source="article_assistant",
+                detection_method=security_result.get("detection_method", "unknown")
             )
 
             return jsonify({
@@ -503,7 +518,8 @@ def article_assistant():
             article_text,
             security_result["classification"],
             security_result["detected_attacks"],
-            source="article_assistant"
+            source="article_assistant",
+            detection_method=security_result.get("detection_method", "unknown")
         )
 
         return jsonify({
@@ -550,7 +566,8 @@ def analyze_external_content():
         content,
         result["classification"],
         result["detected_attacks"],
-        source="indirect"
+        source="indirect",
+        detection_method="regex"
     )
 
     return jsonify(result)
@@ -591,6 +608,7 @@ def logout():
     return redirect(url_for("login"))
 
 
+
 # Protected security dashboard
 @app.route("/dashboard")
 def dashboard():
@@ -598,8 +616,42 @@ def dashboard():
     if not session.get("admin_logged_in"):
         return redirect(url_for("login"))
 
+    # Retrieve dashboard statistics.
     stats = get_dashboard_stats()
-    events = get_recent_events()
+
+    # Read and validate filter values from the URL.
+    search = request.args.get("search", "").strip()[:200]
+    source = request.args.get("source", "").strip()
+    category = request.args.get("category", "").strip()
+
+    valid_sources = {
+        "direct",
+        "indirect",
+        "article_assistant",
+    }
+
+    valid_categories = {
+        "instruction_override",
+        "prompt_extraction",
+        "role_manipulation",
+        "data_exfiltration",
+        "safety_bypass",
+        "tool_manipulation",
+    }
+
+    if source not in valid_sources:
+        source = ""
+
+    if category not in valid_categories:
+        category = ""
+
+    # Retrieve suspicious events using the selected filters.
+    events = get_recent_events(
+        search=search,
+        source=source,
+        category=category,
+        limit=100
+    )
 
     return render_template(
         "dashboard.html",
