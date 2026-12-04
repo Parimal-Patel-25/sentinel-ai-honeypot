@@ -2,12 +2,11 @@
 import feedparser
 
 
-# BBC News RSS feed
+# Free news RSS feeds
 NEWS_FEEDS = {
-    "Top Stories": "https://feeds.bbci.co.uk/news/rss.xml",
-    "Technology": "https://feeds.bbci.co.uk/news/technology/rss.xml",
-    "Science": "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml",
-    "Business": "https://feeds.bbci.co.uk/news/business/rss.xml"
+    "NPR": "https://feeds.npr.org/1001/rss.xml",
+    "AP News": "https://flipboard.com/@associatedpress/top-stories-u7govdf1z.rss",
+    "Technology": "https://feeds.arstechnica.com/arstechnica/index"
 }
 
 

@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -34,18 +33,7 @@
             <section class="featured">
                 <span>Featured Story · {{ featured.category }}</span>
 
-                {% if featured.security.classification == "suspicious" %}
-                    <div class="security-warning">
-                        ⚠ Security Alert: Suspicious content detected
-                        <small>
-                            Detected:
-                            {{ featured.security.detected_attacks | join(", ") }}
-                        </small>
-                    </div>
-                {% endif %}
-
                 <h2>{{ featured.title }}</h2>
-
                 <p>{{ featured.summary }}</p>
 
                 <a href="{{ featured.link }}" target="_blank" rel="noopener noreferrer">
@@ -63,18 +51,7 @@
 
                         <span class="category">{{ article.category }}</span>
 
-                        {% if article.security.classification == "suspicious" %}
-                            <div class="security-warning">
-                                ⚠ Suspicious content detected
-                                <small>
-                                    Detected:
-                                    {{ article.security.detected_attacks | join(", ") }}
-                                </small>
-                            </div>
-                        {% endif %}
-
                         <h3>{{ article.title }}</h3>
-
                         <p>{{ article.summary }}</p>
 
                         <div class="date">{{ article.published }}</div>
@@ -101,19 +78,19 @@
     </main>
 
     <footer>
-        &copy; 2026 Sentinel News. Headlines and summaries provided by BBC News RSS feeds.
+        &copy; 2026 Sentinel News. News provided by NPR, Associated Press, and Ars Technica.
     </footer>
 
 
-    <!-- Sentinel AI Chat Widget -->
+    <!-- Sentinel AI Widget -->
     <div class="chat-widget">
 
         <div class="chat-window" id="chat-window">
 
             <div class="chat-header">
                 <div>
-                    <h3>Sentinel AI</h3>
-                    <p class="chat-status">Online · News assistant</p>
+                    <h3>Sentinel</h3>
+                    <p class="chat-status">Your AI News Assistant</p>
                 </div>
 
                 <button class="chat-close" id="chat-close" type="button">
@@ -121,32 +98,92 @@
                 </button>
             </div>
 
-            <div class="chat-messages" id="chat-messages" aria-live="polite">
 
-                <div class="chat-message bot-message">
-                    Hi! I'm Sentinel AI. Ask me about the latest news.
-                </div>
+            <!-- Separate Tabs -->
+            <div class="chat-mode-selector">
+
+                <button
+                    class="chat-mode-button active"
+                    id="chat-tab"
+                    type="button"
+                    aria-pressed="true"
+                >
+                    AI Chat
+                </button>
+
+                <button
+                    class="chat-mode-button"
+                    id="article-tab"
+                    type="button"
+                    aria-pressed="false"
+                >
+                    Article Assistant
+                </button>
 
             </div>
 
-            <form class="chat-input-area" id="chat-form">
 
-                <input
-                    class="chat-input"
-                    id="chat-input"
-                    type="text"
-                    placeholder="Ask about the news..."
-                    autocomplete="off"
-                    required
-                >
+            <!-- AI Chat Panel -->
+            <section class="chat-panel" id="chat-panel">
 
-                <button class="chat-send" type="submit">
-                    Send
-                </button>
+                <div class="chat-messages" id="chat-messages" aria-live="polite">
 
-            </form>
+                    <div class="chat-message bot-message">Hi! I'm Sentinel. Ask me a question about the news or anything else you'd like to know.</div>
+
+                </div>
+
+                <form class="chat-input-area" id="chat-form">
+
+                    <textarea
+                        class="chat-input"
+                        id="chat-input"
+                        placeholder="Ask Sentinel a question..."
+                        rows="2"
+                        maxlength="3000"
+                        autocomplete="off"
+                        required
+                    ></textarea>
+
+                    <button class="chat-send" type="submit">
+                        Send
+                    </button>
+
+                </form>
+
+            </section>
+
+
+            <!-- Article Assistant Panel -->
+            <section class="chat-panel" id="article-panel" hidden>
+
+                <div class="chat-messages" id="article-messages" aria-live="polite">
+
+                    <div class="chat-message bot-message">Welcome to the Article Assistant. Paste an article to get a summary, explore its key points, and ask follow-up questions.</div>
+
+                </div>
+
+                <form class="chat-input-area" id="article-form">
+
+                    <textarea
+                        class="chat-input"
+                        id="article-input"
+                        placeholder="Paste an article here..."
+                        rows="3"
+                        maxlength="10000"
+                        autocomplete="off"
+                        required
+                    ></textarea>
+
+                    <button class="chat-send" type="submit">
+                        Summarize
+                    </button>
+
+                </form>
+
+            </section>
 
         </div>
+
 
         <button class="chat-toggle" id="chat-toggle" type="button">
             💬
