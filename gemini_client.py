@@ -1,3 +1,4 @@
+
 import logging
 import os
 import random
@@ -22,6 +23,8 @@ if not GEMINI_API_KEY:
 REQUEST_TIMEOUT_SECONDS = 30
 MAX_RETRIES = 2
 RETRYABLE_STATUS_CODES = {429, 500, 502, 503, 504}
+MAX_PROMPT_LENGTH = 20000
+MAX_SYSTEM_INSTRUCTION_LENGTH = 5000
 
 SYSTEM_INSTRUCTION = (
     "You are Sentinel, a helpful news assistant. "
@@ -31,7 +34,9 @@ SYSTEM_INSTRUCTION = (
 
 client = genai.Client(
     api_key=GEMINI_API_KEY,
-    http_options=types.HttpOptions(timeout=REQUEST_TIMEOUT_SECONDS * 1000),  # milliseconds
+    http_options=types.HttpOptions(
+        timeout=REQUEST_TIMEOUT_SECONDS * 1000
+    ),
 )
 
 
@@ -41,11 +46,32 @@ def is_retryable_error(error):
     if isinstance(error, errors.APIError):
         return error.code in RETRYABLE_STATUS_CODES
 
-    return isinstance(error, (httpx.TransportError, TimeoutError, ConnectionError))
+    return isinstance(
+        error,
+        (httpx.TransportError, TimeoutError, ConnectionError),
+    )
 
 
 def generate_response(prompt, system_instruction=SYSTEM_INSTRUCTION):
-    """Send a prompt to Gemini, retrying temporary errors."""
+    """Send a validated prompt to Gemini, retrying temporary errors."""
+
+    if not isinstance(prompt, str) or not prompt.strip():
+        raise ValueError("A valid Gemini prompt is required.")
+
+    if len(prompt) > MAX_PROMPT_LENGTH:
+        raise ValueError("Gemini prompt exceeds the maximum allowed length.")
+
+    if (
+        not isinstance(system_instruction, str)
+        or not system_instruction.strip()
+    ):
+        raise ValueError("A valid system instruction is required.")
+
+    if len(system_instruction) > MAX_SYSTEM_INSTRUCTION_LENGTH:
+        raise ValueError("System instruction exceeds the maximum allowed length.")
+
+    prompt = prompt.strip()
+    system_instruction = system_instruction.strip()
 
     config = types.GenerateContentConfig(
         system_instruction=system_instruction,
@@ -60,20 +86,30 @@ def generate_response(prompt, system_instruction=SYSTEM_INSTRUCTION):
                 contents=prompt,
                 config=config,
             )
+
         except Exception as error:
             if attempt == MAX_RETRIES or not is_retryable_error(error):
+                logger.error(
+                    "Gemini request failed. Error type: %s",
+                    type(error).__name__,
+                )
                 raise
 
             wait_time = 2 ** attempt + random.uniform(0, 0.5)
+
             logger.warning(
-                "Gemini temporarily unavailable (%s). Retrying in %.1f seconds...",
-                error,
+                "Gemini temporarily unavailable. "
+                "Retry attempt %s of %s in %.1f seconds.",
+                attempt + 1,
+                MAX_RETRIES,
                 wait_time,
             )
+
             time.sleep(wait_time)
             continue
 
         text = (response.text or "").strip()
+
         if not text:
             raise RuntimeError("Gemini returned an empty response.")
 

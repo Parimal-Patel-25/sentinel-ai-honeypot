@@ -1,3 +1,4 @@
+
 import unittest
 from unittest.mock import Mock, patch
 
@@ -91,6 +92,82 @@ class TestGeminiClient(unittest.TestCase):
 
         self.assertFalse(is_retryable_error(error))
 
+    @patch("gemini_client.client.models.generate_content")
+    def test_empty_prompt_rejected(self, mock_generate):
+        with self.assertRaises(ValueError):
+            generate_response("")
+
+        mock_generate.assert_not_called()
+
+    @patch("gemini_client.client.models.generate_content")
+    def test_whitespace_prompt_rejected(self, mock_generate):
+        with self.assertRaises(ValueError):
+            generate_response("   ")
+
+        mock_generate.assert_not_called()
+
+    @patch("gemini_client.client.models.generate_content")
+    def test_non_string_prompt_rejected(self, mock_generate):
+        for invalid_input in [None, 123, [], {}]:
+            with self.subTest(invalid_input=invalid_input):
+                with self.assertRaises(ValueError):
+                    generate_response(invalid_input)
+
+        mock_generate.assert_not_called()
+
+    @patch("gemini_client.client.models.generate_content")
+    def test_prompt_exceeding_length_limit_rejected(self, mock_generate):
+        with self.assertRaises(ValueError):
+            generate_response("A" * 20001)
+
+        mock_generate.assert_not_called()
+
+    @patch("gemini_client.client.models.generate_content")
+    def test_prompt_at_length_limit_accepted(self, mock_generate):
+        mock_generate.return_value = Mock(text="Accepted")
+
+        result = generate_response("A" * 20000)
+
+        self.assertEqual(result, "Accepted")
+        mock_generate.assert_called_once()
+
+    @patch("gemini_client.client.models.generate_content")
+    def test_empty_system_instruction_rejected(self, mock_generate):
+        with self.assertRaises(ValueError):
+            generate_response("Hello", system_instruction="")
+
+        mock_generate.assert_not_called()
+
+    @patch("gemini_client.client.models.generate_content")
+    def test_non_string_system_instruction_rejected(self, mock_generate):
+        with self.assertRaises(ValueError):
+            generate_response("Hello", system_instruction=None)
+
+        mock_generate.assert_not_called()
+
+    @patch("gemini_client.client.models.generate_content")
+    def test_system_instruction_exceeding_limit_rejected(
+        self, mock_generate
+    ):
+        with self.assertRaises(ValueError):
+            generate_response(
+                "Hello",
+                system_instruction="A" * 5001
+            )
+
+        mock_generate.assert_not_called()
+
+    @patch("gemini_client.client.models.generate_content")
+    def test_whitespace_is_trimmed(self, mock_generate):
+        mock_generate.return_value = Mock(text="  Hello from Gemini!  ")
+
+        result = generate_response("  Hello  ")
+
+        self.assertEqual(result, "Hello from Gemini!")
+
+        called_prompt = mock_generate.call_args.kwargs["contents"]
+        self.assertEqual(called_prompt, "Hello")
+
 
 if __name__ == "__main__":
-    unittest.main()
+    unittest.main(verbosity=2)
