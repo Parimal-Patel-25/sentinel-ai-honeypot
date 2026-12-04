@@ -2,6 +2,7 @@
 import os
 import io
 import zipfile
+import time
 
 from dotenv import load_dotenv
 from flask import (
@@ -18,7 +19,10 @@ from pypdf import PdfReader
 from docx import Document
 
 from detection.detector import analyze_prompt
-from detection.content_detection import analyze_content
+from detection.content_detection import (
+    analyze_content,
+    MAX_CONTENT_LENGTH
+)
 from detection.llm_detector import analyze_with_gemini
 from news.news_fetcher import fetch_news
 from database.db import (
@@ -50,12 +54,18 @@ if not app.secret_key or not ADMIN_USERNAME or not ADMIN_PASSWORD_HASH:
 MAX_UPLOAD_SIZE = 10 * 1024 * 1024
 MAX_ARTICLE_TEXT_LENGTH = 20000
 MAX_FOLLOWUP_LENGTH = 3000
+MAX_PDF_PAGES = 100
+
+# Admin login rate limiting
+LOGIN_MAX_ATTEMPTS = 5
+LOGIN_LOCKOUT_SECONDS = 15 * 60
+login_attempts = {}
 
 app.config.update(
     MAX_CONTENT_LENGTH=MAX_UPLOAD_SIZE,
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
-    SESSION_COOKIE_SECURE=False
+    SESSION_COOKIE_SECURE=os.getenv("FLASK_ENV") == "production"
 )
 
 
@@ -79,9 +89,9 @@ def scan_news_articles(articles):
             article.get("summary", "")
         ).strip()
 
-        result = analyze_content(content)
+        content = content[:MAX_CONTENT_LENGTH]
 
-        article["security"] = result
+        result = analyze_content(content)
 
         if result["classification"] == "suspicious":
             log_security_event(
@@ -143,6 +153,11 @@ def extract_pdf_text(file_bytes):
 
     if reader.is_encrypted:
         raise ValueError("Password-protected PDFs are not supported.")
+
+    if len(reader.pages) > MAX_PDF_PAGES:
+        raise ValueError(
+            f"PDFs cannot contain more than {MAX_PDF_PAGES} pages."
+        )
 
     extracted_text = []
 
@@ -236,7 +251,35 @@ def extract_document_text(uploaded_file):
 def analyze_article_security(article_text, user_message=""):
     """
     Run security checks on the uploaded article and user request.
+
+    Regex checks each input separately to respect its length limit.
+    Gemini checks the combined content.
     """
+
+    regex_results = []
+
+    if article_text.strip():
+        regex_results.append(analyze_content(article_text))
+
+    if user_message.strip():
+        regex_results.append(analyze_content(user_message))
+
+    combined_regex_result = {
+        "classification": (
+            "suspicious"
+            if any(
+                result["classification"] == "suspicious"
+                for result in regex_results
+            )
+            else "normal"
+        ),
+        "detected_attacks": list(dict.fromkeys(
+            attack
+            for result in regex_results
+            for attack in result["detected_attacks"]
+        ))
+    }
+
     combined_content = (
         "USER REQUEST:\n"
         + user_message
@@ -244,10 +287,9 @@ def analyze_article_security(article_text, user_message=""):
         + article_text
     )
 
-    regex_result = analyze_content(combined_content)
     llm_result = analyze_with_gemini(combined_content)
 
-    return combine_detection_results(regex_result, llm_result)
+    return combine_detection_results(combined_regex_result, llm_result)
 
 
 def generate_article_answer(article_text, user_message):
@@ -298,32 +340,6 @@ def health():
     return jsonify({
         "status": "healthy"
     })
-
-
-# Direct prompt analysis
-@app.route("/analyze", methods=["POST"])
-def analyze():
-
-    data = request.get_json(silent=True)
-
-    if not data or not isinstance(data.get("prompt"), str) or not data["prompt"].strip():
-        return jsonify({
-            "error": "A valid prompt is required."
-        }), 400
-
-    prompt = data["prompt"].strip()
-
-    result = analyze_prompt(prompt)
-
-    log_security_event(
-        prompt,
-        result["classification"],
-        result["detected_attacks"],
-        source="direct",
-        detection_method="regex"
-    )
-
-    return jsonify(result)
 
 
 # Gemini-powered chatbot with two-layer security
@@ -499,6 +515,14 @@ def article_assistant():
         "Summarize this article and explain its main points."
     ).strip()
 
+    if not user_message:
+        user_message = "Summarize this article and explain its main points."
+
+    if len(user_message) > MAX_FOLLOWUP_LENGTH:
+        return jsonify({
+            "error": "Your request is too long. Please keep it under 3000 characters."
+        }), 400
+
     try:
         security_result = analyze_article_security(
             article_text,
@@ -547,37 +571,28 @@ def article_assistant():
         }), 502
 
 
-# Legacy indirect content analysis endpoint
-@app.route("/analyze-content", methods=["POST"])
-def analyze_external_content():
-
-    data = request.get_json(silent=True)
-
-    if not data or not isinstance(data.get("content"), str) or not data["content"].strip():
-        return jsonify({
-            "error": "Valid content is required."
-        }), 400
-
-    content = data["content"].strip()
-
-    result = analyze_content(content)
-
-    log_security_event(
-        content,
-        result["classification"],
-        result["detected_attacks"],
-        source="indirect",
-        detection_method="regex"
-    )
-
-    return jsonify(result)
-
-
 # Administrator login
 @app.route("/login", methods=["GET", "POST"])
 def login():
 
     if request.method == "POST":
+
+        ip_address = request.remote_addr or "unknown"
+        current_time = time.time()
+
+        attempts = [
+            attempt
+            for attempt in login_attempts.get(ip_address, [])
+            if current_time - attempt < LOGIN_LOCKOUT_SECONDS
+        ]
+
+        login_attempts[ip_address] = attempts
+
+        if len(attempts) >= LOGIN_MAX_ATTEMPTS:
+            return render_template(
+                "login.html",
+                error="Too many failed attempts. Please try again in 15 minutes."
+            ), 429
 
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
@@ -586,10 +601,15 @@ def login():
             username == ADMIN_USERNAME
             and check_password_hash(ADMIN_PASSWORD_HASH, password)
         ):
+            login_attempts.pop(ip_address, None)
+
             session.clear()
             session["admin_logged_in"] = True
 
             return redirect(url_for("dashboard"))
+
+        attempts.append(current_time)
+        login_attempts[ip_address] = attempts
 
         return render_template(
             "login.html",
@@ -608,7 +628,6 @@ def logout():
     return redirect(url_for("login"))
 
 
-
 # Protected security dashboard
 @app.route("/dashboard")
 def dashboard():
@@ -616,10 +635,8 @@ def dashboard():
     if not session.get("admin_logged_in"):
         return redirect(url_for("login"))
 
-    # Retrieve dashboard statistics.
     stats = get_dashboard_stats()
 
-    # Read and validate filter values from the URL.
     search = request.args.get("search", "").strip()[:200]
     source = request.args.get("source", "").strip()
     category = request.args.get("category", "").strip()
@@ -645,7 +662,6 @@ def dashboard():
     if category not in valid_categories:
         category = ""
 
-    # Retrieve suspicious events using the selected filters.
     events = get_recent_events(
         search=search,
         source=source,

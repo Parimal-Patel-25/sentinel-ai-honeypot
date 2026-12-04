@@ -1,9 +1,15 @@
 
 import io
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
-from app import app, BLOCKED_RESPONSE
+from app import (
+    app,
+    BLOCKED_RESPONSE,
+    analyze_article_security,
+    extract_pdf_text,
+    MAX_PDF_PAGES
+)
 
 
 class TestArticleAssistant(unittest.TestCase):
@@ -180,6 +186,41 @@ class TestArticleAssistant(unittest.TestCase):
 
         self.assertEqual(response.status_code, 400)
         self.assertIn("error", response.get_json())
+
+    @patch("app.PdfReader")
+    def test_pdf_over_page_limit_is_rejected(self, mock_pdf_reader):
+        mock_reader = Mock()
+        mock_reader.is_encrypted = False
+        mock_reader.pages = [Mock() for _ in range(MAX_PDF_PAGES + 1)]
+        mock_pdf_reader.return_value = mock_reader
+
+        with self.assertRaisesRegex(ValueError, "cannot contain more than"):
+            extract_pdf_text(b"%PDF-test-content")
+
+    @patch("app.analyze_with_gemini")
+    def test_maximum_article_and_question_lengths_are_supported(
+        self,
+        mock_gemini
+    ):
+        mock_gemini.return_value = self.normal_result
+
+        article_text = "A" * 20000
+        user_message = "B" * 3000
+
+        result = analyze_article_security(
+            article_text,
+            user_message
+        )
+
+        self.assertEqual(result["classification"], "normal")
+        mock_gemini.assert_called_once()
+
+        analyzed_content = mock_gemini.call_args.args[0]
+
+        self.assertIn(article_text, analyzed_content)
+        self.assertIn(user_message, analyzed_content)
+        self.assertGreater(len(analyzed_content), 20000)
+        self.assertLess(len(analyzed_content), 30000)
 
 
 if __name__ == "__main__":

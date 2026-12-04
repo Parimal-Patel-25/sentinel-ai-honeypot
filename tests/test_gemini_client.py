@@ -118,7 +118,7 @@ class TestGeminiClient(unittest.TestCase):
     @patch("gemini_client.client.models.generate_content")
     def test_prompt_exceeding_length_limit_rejected(self, mock_generate):
         with self.assertRaises(ValueError):
-            generate_response("A" * 20001)
+            generate_response("A" * 30001)
 
         mock_generate.assert_not_called()
 
@@ -126,7 +126,7 @@ class TestGeminiClient(unittest.TestCase):
     def test_prompt_at_length_limit_accepted(self, mock_generate):
         mock_generate.return_value = Mock(text="Accepted")
 
-        result = generate_response("A" * 20000)
+        result = generate_response("A" * 30000)
 
         self.assertEqual(result, "Accepted")
         mock_generate.assert_called_once()
