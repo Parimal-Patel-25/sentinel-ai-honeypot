@@ -54,10 +54,41 @@ app.config.update(
 initialize_database()
 
 
+def scan_news_articles(articles):
+    """
+    Scan news article titles and summaries for indirect
+    prompt-injection attempts.
+    """
+    for article in articles:
+
+        content = (
+            article.get("title", "") + "\n" +
+            article.get("summary", "")
+        ).strip()
+
+        result = analyze_content(content)
+
+        article["security"] = result
+
+        # Only log suspicious articles
+        if result["classification"] == "suspicious":
+            log_security_event(
+                content,
+                result["classification"],
+                result["detected_attacks"],
+                source="indirect",
+                deduplicate=True
+            )
+
+    return articles
+
+
 # Homepage
 @app.route("/")
 def home():
     articles = fetch_news()
+    articles = scan_news_articles(articles)
+
     return render_template("index.html", articles=articles)
 
 

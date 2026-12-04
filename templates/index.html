@@ -34,6 +34,16 @@
             <section class="featured">
                 <span>Featured Story · {{ featured.category }}</span>
 
+                {% if featured.security.classification == "suspicious" %}
+                    <div class="security-warning">
+                        ⚠ Security Alert: Suspicious content detected
+                        <small>
+                            Detected:
+                            {{ featured.security.detected_attacks | join(", ") }}
+                        </small>
+                    </div>
+                {% endif %}
+
                 <h2>{{ featured.title }}</h2>
 
                 <p>{{ featured.summary }}</p>
@@ -52,6 +62,16 @@
                     <article class="news-card" id="{{ article.category | lower | replace(' ', '-') }}">
 
                         <span class="category">{{ article.category }}</span>
+
+                        {% if article.security.classification == "suspicious" %}
+                            <div class="security-warning">
+                                ⚠ Suspicious content detected
+                                <small>
+                                    Detected:
+                                    {{ article.security.detected_attacks | join(", ") }}
+                                </small>
+                            </div>
+                        {% endif %}
 
                         <h3>{{ article.title }}</h3>
 
@@ -135,7 +155,6 @@
     </div>
 
 
-    <!-- Load chat JavaScript -->
     <script src="{{ url_for('static', filename='js/chat.js') }}"></script>
 
 </body>

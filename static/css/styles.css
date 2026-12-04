@@ -159,6 +159,43 @@ nav a {
 
 
 /* ==============================
+   Security Warning
+================================= */
+
+.security-warning {
+    background: #fff0f0;
+    border: 1px solid #e5a5a5;
+    border-left: 4px solid #c0392b;
+    border-radius: 5px;
+    padding: 12px;
+    margin: 15px 0;
+    color: #a12622;
+    font-size: 13px;
+    font-weight: bold;
+    line-height: 1.5;
+}
+
+.security-warning small {
+    display: block;
+    margin-top: 5px;
+    font-size: 11px;
+    font-weight: normal;
+    overflow-wrap: anywhere;
+}
+
+.featured .security-warning {
+    background: #3b252a;
+    border-color: #a64c4c;
+    border-left-color: #ff7777;
+    color: #ffb8b8;
+}
+
+.featured .security-warning small {
+    color: #e6caca;
+}
+
+
+/* ==============================
    Article Date
 ================================= */
 

@@ -13,10 +13,7 @@ def get_connection():
     Create a connection to the Sentinel SQLite database.
     """
     connection = sqlite3.connect(DATABASE_PATH)
-
-    # Return database rows as dictionary-like objects
     connection.row_factory = sqlite3.Row
-
     return connection
 
 
@@ -37,14 +34,12 @@ def initialize_database():
         )
     """)
 
-    # Check whether the source column already exists
     columns = connection.execute(
         "PRAGMA table_info(security_events)"
     ).fetchall()
 
     column_names = [column["name"] for column in columns]
 
-    # Add the source column to existing databases
     if "source" not in column_names:
         connection.execute("""
             ALTER TABLE security_events
@@ -55,11 +50,43 @@ def initialize_database():
     connection.close()
 
 
-def log_security_event(prompt, classification, detected_attacks, source="direct"):
+def log_security_event(
+    prompt,
+    classification,
+    detected_attacks,
+    source="direct",
+    deduplicate=False
+):
     """
     Save an analyzed prompt and its detection results.
+
+    When deduplicate is True, avoid logging an identical event
+    from the same source within the last 24 hours.
     """
     connection = get_connection()
+
+    attacks_text = ", ".join(detected_attacks)
+
+    if deduplicate:
+        existing_event = connection.execute("""
+            SELECT id
+            FROM security_events
+            WHERE prompt = ?
+              AND classification = ?
+              AND detected_attacks = ?
+              AND source = ?
+              AND timestamp >= datetime('now', '-1 day')
+            LIMIT 1
+        """, (
+            prompt,
+            classification,
+            attacks_text,
+            source
+        )).fetchone()
+
+        if existing_event:
+            connection.close()
+            return False
 
     connection.execute("""
         INSERT INTO security_events (
@@ -72,12 +99,14 @@ def log_security_event(prompt, classification, detected_attacks, source="direct"
     """, (
         prompt,
         classification,
-        ", ".join(detected_attacks),
+        attacks_text,
         source
     ))
 
     connection.commit()
     connection.close()
+
+    return True
 
 
 def get_dashboard_stats():
