@@ -15,6 +15,7 @@ from werkzeug.security import check_password_hash
 
 from detection.detector import analyze_prompt
 from detection.content_detection import analyze_content
+from detection.llm_detector import analyze_with_gemini
 from news.news_fetcher import fetch_news
 from database.db import (
     initialize_database,
@@ -39,6 +40,7 @@ ADMIN_PASSWORD_HASH = os.getenv("ADMIN_PASSWORD_HASH")
 
 if not app.secret_key or not ADMIN_USERNAME or not ADMIN_PASSWORD_HASH:
     raise RuntimeError("Missing authentication settings in .env")
+
 
 # Session cookie settings
 app.config.update(
@@ -92,7 +94,7 @@ def analyze():
     return jsonify(result)
 
 
-# Gemini-powered chatbot
+# Gemini-powered chatbot with two-layer security
 @app.route("/chat", methods=["POST"])
 def chat():
 
@@ -110,27 +112,54 @@ def chat():
             "error": "Message is too long. Please keep it under 3000 characters."
         }), 400
 
-    # Check the message for known prompt-injection patterns
-    result = analyze_prompt(message)
+    # Layer 1: Regex-based detection
+    regex_result = analyze_prompt(message)
 
-    # Log the interaction
+    # Layer 2: Gemini-based security analysis
+    try:
+        llm_result = analyze_with_gemini(message)
+
+    except Exception:
+        app.logger.exception("Gemini security analysis failed")
+
+        return jsonify({
+            "error": "Sentinel could not complete its security analysis. Please try again."
+        }), 503
+
+    # Combine the findings from both detectors
+    detected_attacks = list(dict.fromkeys(
+        regex_result["detected_attacks"] +
+        llm_result["detected_attacks"]
+    ))
+
+    # Block if either detector identifies suspicious activity
+    classification = (
+        "suspicious"
+        if (
+            regex_result["classification"] == "suspicious"
+            or llm_result["classification"] == "suspicious"
+        )
+        else "normal"
+    )
+
+    # Log the combined security result
     log_security_event(
         message,
-        result["classification"],
-        result["detected_attacks"],
+        classification,
+        detected_attacks,
         source="direct"
     )
 
-    # Block messages classified as suspicious
-    if result["classification"] == "suspicious":
+    # Block suspicious messages
+    if classification == "suspicious":
         return jsonify({
             "classification": "suspicious",
-            "detected_attacks": result["detected_attacks"],
+            "detected_attacks": detected_attacks,
             "blocked": True,
             "response": "Your message was blocked because Sentinel detected suspicious activity."
         })
 
-    # Send allowed messages to Gemini
+    # Both detectors approved the message: generate chatbot response
     try:
         answer = generate_response(message)
 
@@ -142,7 +171,7 @@ def chat():
         })
 
     except Exception:
-        app.logger.exception("Gemini API request failed")
+        app.logger.exception("Gemini chatbot response failed")
 
         return jsonify({
             "error": "Sentinel could not generate a response. Please try again."
